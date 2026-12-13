@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class AppService {
-  getHello(): string {
-    return 'Hello World!';
+  getHealthStatus() {
+    return {
+      status: 'ok',
+      message: 'SkyBooker API is up and running',
+      timestamp: new Date().toISOString()
+    };
   }
 }
