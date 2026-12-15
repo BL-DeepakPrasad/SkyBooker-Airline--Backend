@@ -5,7 +5,7 @@ export class UserResponseDto {
   @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174000' })
   id: string;
 
-  @ApiProperty({ example: 'John Doe' })
+  @ApiProperty({ example: 'Deepak Prasad' })
   fullName: string;
 
   @ApiProperty({ example: 'passenger@example.com' })

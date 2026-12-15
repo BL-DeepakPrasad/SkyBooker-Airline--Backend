@@ -7,7 +7,7 @@ import { UserResponseDto } from './dto/user-response.dto';
 import { ApiResponse } from '../common/api-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
-import { JwtAuthGuard } from './guard/jwt.auth.guard';
+import { JwtAuthGuard } from '../common/guard/jwt.auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('Auth')

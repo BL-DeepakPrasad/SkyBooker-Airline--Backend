@@ -16,7 +16,7 @@ import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
 import { JwtService } from '@nestjs/jwt';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { JwtAuthGuard } from './guard/jwt.auth.guard';
+import { JwtAuthGuard } from '../common/guard/jwt.auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @Injectable()
@@ -43,7 +43,7 @@ export class AuthService {
       const passwordHash = await bcrypt.hash(password, saltRounds);
 
       const newUser = await this.prisma.user.create({
-        data: { email, passwordHash, fullName, phone, role: Role.PASSENGER },
+        data: { email, passwordHash, fullName, phone, role: Role.ADMIN },
       });
 
       console.log(newUser);
