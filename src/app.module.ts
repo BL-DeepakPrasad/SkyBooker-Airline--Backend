@@ -4,6 +4,7 @@ import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseService } from './database/database.service';
 import { DatabaseModule } from './database/database.module';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
@@ -11,7 +12,8 @@ import { DatabaseModule } from './database/database.module';
     isGlobal: true,
     envFilePath: '.env',
    }),
-   DatabaseModule
+   DatabaseModule,
+   AuthModule
   ],
   controllers: [AppController],
   providers: [AppService, DatabaseService],

@@ -21,7 +21,7 @@ async function bootstrap() {
     .setTitle('SkyBooker API')
     .setDescription('The Airline Reservation System API documentation')
     .setVersion('1.0')
-    .addBearerAuth() // We will use JWT later, this adds the Authorize button in Swagger
+    .addBearerAuth() //  adds the Authorize button in Swagger
     .build();
   const document = SwaggerModule.createDocument(app, config);
   
