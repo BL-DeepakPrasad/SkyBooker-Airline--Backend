@@ -26,7 +26,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   }
 
   async validate(payload: JwtPayload) {
-    // Fetch the user to make sure they still exist and are active
+    // get user from database and check if user exists and is active
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
       select: {
@@ -46,7 +46,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('User account is deactivated');
     }
 
-    // Whatever this returns becomes `req.user`
+    // `req.user`
     return {
       userId: user.id,
       email: user.email,

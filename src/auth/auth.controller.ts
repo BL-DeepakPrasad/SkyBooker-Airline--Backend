@@ -7,8 +7,6 @@ import { UserResponseDto } from './dto/user-response.dto';
 import { ApiResponse } from '../common/api-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
-import { JwtAuthGuard } from '../common/guard/jwt.auth.guard';
-import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('Auth')
 @ApiExtraModels(UserResponseDto) // Tells Swagger about the nested model
@@ -53,12 +51,5 @@ export class AuthController {
   }
 
 
-  @Get('me')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get current logged-in user' })
-  async me(@CurrentUser() user: any) {
-    return new ApiResponse(200, 'Current user', user);
-  }
 
 }
