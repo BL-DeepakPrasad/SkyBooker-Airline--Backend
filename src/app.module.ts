@@ -7,6 +7,7 @@ import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { AirportsModule } from './airports/airports.module';
+import { AirlinesModule } from './airlines/airlines.module';
 
 @Module({
   imports: [
@@ -17,7 +18,8 @@ import { AirportsModule } from './airports/airports.module';
    DatabaseModule,
    AuthModule,
    UsersModule,
-   AirportsModule
+   AirportsModule,
+   AirlinesModule
   ],
   controllers: [AppController],
   providers: [AppService, DatabaseService],
