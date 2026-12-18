@@ -70,7 +70,8 @@ model Flight {
 
   airline              Airline  @relation(fields: [airlineId], references: [id])
   originAirport        Airport  @relation("OriginAirport", fields: [originAirportId], references: [id])
-  destinationAirport   Airport  @relation("DestinationAirport", fields: [destinationAirportId], references: [id])
+  destinationAirport   Airport  @relation("DestinationAirport", fields: [destinationAirportId], references: [id]) 
+  @@unique([airlineId, flightNumber])
 }
 
 enum FlightStatus {

@@ -28,7 +28,7 @@ import { JwtAuthGuard } from '../common/guard/jwt.auth.guard';
 import { RolesGuard } from '../common/guard/roles.guard';
 
 @ApiTags('Airports')
-@Controller('airports')
+@Controller('airports') 
 export class AirportsController {
   constructor(private readonly airportsService: AirportsService) {}
 

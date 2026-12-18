@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 
 import { CreateAirlineDto } from './dto/create-airline.dto';
@@ -16,7 +17,8 @@ import { PaginatedDto } from '../common/paginated.dto';
 
 @Injectable()
 export class AirlinesService {
-  constructor(private readonly prisma: DatabaseService, private readonly logger: any) {}
+   private readonly logger = new Logger(AirlinesService.name);
+  constructor(private readonly prisma: DatabaseService) {}
 
   async createAirline(dto: CreateAirlineDto): Promise<ApiResponse<AirlineResponseDto>> {
     const iataCode = dto.iataCode.toUpperCase();

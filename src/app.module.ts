@@ -8,6 +8,9 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { AirportsModule } from './airports/airports.module';
 import { AirlinesModule } from './airlines/airlines.module';
+import { FlightsService } from './flights/flights.service';
+import { FlightsController } from './flights/flights.controller';
+import { FlightsModule } from './flights/flights.module';
 
 @Module({
   imports: [
@@ -19,9 +22,10 @@ import { AirlinesModule } from './airlines/airlines.module';
    AuthModule,
    UsersModule,
    AirportsModule,
-   AirlinesModule
+   AirlinesModule,
+   FlightsModule,
   ],
-  controllers: [AppController],
-  providers: [AppService, DatabaseService],
+  controllers: [AppController, FlightsController],
+  providers: [AppService, DatabaseService, FlightsService],
 })
 export class AppModule {}

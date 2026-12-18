@@ -46,7 +46,7 @@ export class AuthService {
         data: { email, passwordHash, fullName, phone, role: Role.ADMIN },
       });
 
-      console.log(newUser);
+  
 
       // Map to UserResponseDto (removes password)
       const userResponse: UserResponseDto = {
