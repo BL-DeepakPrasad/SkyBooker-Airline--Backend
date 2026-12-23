@@ -137,7 +137,7 @@ export class FlightsService {
     return new ApiResponse(200, 'Flight retrieved', toFlightResponseDto(flight));
   }
 
-  // ---------- Search: origin + dest + date ----------
+  // ---------- Search: origin , destination ,  date ----------
 
   async searchFlights(query: SearchFlightsQueryDto): Promise<ApiResponse<FlightResponseDto[]>> {
   const originCode = query.origin.toUpperCase();

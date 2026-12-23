@@ -59,3 +59,10 @@ pids
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 src/generated/prisma
+
+// .eslintignore
+node_modules/
+dist/
+generated/
+src/generated/
+prisma/migrations/
