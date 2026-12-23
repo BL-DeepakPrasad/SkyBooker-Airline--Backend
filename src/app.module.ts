@@ -11,6 +11,7 @@ import { AirlinesModule } from './airlines/airlines.module';
 import { FlightsService } from './flights/flights.service';
 import { FlightsController } from './flights/flights.controller';
 import { FlightsModule } from './flights/flights.module';
+import { SeatsModule } from './seats/seats.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { FlightsModule } from './flights/flights.module';
    AirportsModule,
    AirlinesModule,
    FlightsModule,
+   SeatsModule,
   ],
   controllers: [AppController, FlightsController],
   providers: [AppService, DatabaseService, FlightsService],

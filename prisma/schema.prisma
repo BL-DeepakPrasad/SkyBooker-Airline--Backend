@@ -67,11 +67,47 @@ model Flight {
   status               FlightStatus @default(ON_TIME)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
+  seats                Seat[]
 
   airline              Airline  @relation(fields: [airlineId], references: [id])
   originAirport        Airport  @relation("OriginAirport", fields: [originAirportId], references: [id])
   destinationAirport   Airport  @relation("DestinationAirport", fields: [destinationAirportId], references: [id]) 
   @@unique([airlineId, flightNumber])
+}
+
+model Seat {
+  id              String     @id @default(uuid())
+  flightId        String
+  seatNumber      String
+  seatClass       SeatClass
+  row             Int
+  column          String
+  isWindow        Boolean    @default(false)
+  isAisle         Boolean    @default(false)
+  hasExtraLegroom Boolean    @default(false)
+  status          SeatStatus @default(AVAILABLE)
+  priceMultiplier Float      @default(1.0)
+  heldUntil       DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  flight          Flight     @relation(fields: [flightId], references: [id], onDelete: Cascade)
+
+  @@unique([flightId, seatNumber])
+  @@index([flightId, seatClass])
+  @@index([flightId, status])
+}
+
+enum SeatClass {
+  ECONOMY
+  BUSINESS
+  FIRST
+}
+
+enum SeatStatus {
+  AVAILABLE
+  HELD
+  BOOKED
 }
 
 enum FlightStatus {
