@@ -53,6 +53,12 @@ export class FlightResponseDto {
   @ApiProperty({ example: 5500 }) basePrice: number;
   @ApiProperty({ enum: FlightStatus }) status: FlightStatus;
 
+  @ApiProperty({
+  example: true,
+  description: 'True if seat map is configured (admin created seats). Bookings require this.',
+})
+seatMapConfigured: boolean;
+
   // --- Relations ---
   @ApiProperty({ type: FlightAirlineDto }) airline: FlightAirlineDto;
   @ApiProperty({ type: FlightAirportDto }) originAirport: FlightAirportDto;

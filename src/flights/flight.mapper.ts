@@ -11,6 +11,7 @@ export const FLIGHT_SELECT = {
   aircraftType: true,
   totalSeats: true,
   availableSeats: true,
+  _count: { select: { seats: true } },
   basePrice: true,
   status: true,
   airline: { select: { id: true, iataCode: true, name: true } },
@@ -27,6 +28,7 @@ export interface FlightRecord {
   aircraftType: string;
   totalSeats: number;
   availableSeats: number;
+  _count: { seats: number };
   basePrice: number;
   status: FlightStatus;
   airline: { id: string; iataCode: string; name: string };
@@ -60,6 +62,7 @@ export function toFlightResponseDto(r: FlightRecord): FlightResponseDto {
     availableSeats: r.availableSeats,
     basePrice: r.basePrice,
     status: r.status,
+    seatMapConfigured: r._count.seats > 0,
 
     airline: r.airline,
     originAirport: r.originAirport,
