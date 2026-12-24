@@ -107,7 +107,8 @@ enum SeatClass {
 enum SeatStatus {
   AVAILABLE
   HELD
-  BOOKED
+  CONFIRMED
+  BLOCKED
 }
 
 enum FlightStatus {

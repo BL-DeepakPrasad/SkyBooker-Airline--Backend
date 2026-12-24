@@ -9,15 +9,22 @@ import {
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
+  Patch,
 } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+} from '@nestjs/swagger';
 import { SeatsService } from './seats.service';
-import { CreateSeatMapDto } from './dto/create-seat.dto'
+import { CreateSeatMapDto } from './dto/create-seat.dto';
 import { SeatQueryDto } from './dto/seat-query.dto';
 import { JwtAuthGuard } from '../common/guard/jwt.auth.guard';
 import { RolesGuard } from '../common/guard/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Role } from '../generated/prisma/client';
+import { UpdateSeatDto } from './dto/update-seat.dto';
 
 @ApiTags('Seats')
 @Controller('flights/:flightId/seats')
@@ -46,5 +53,27 @@ export class SeatsController {
     @Body() dto: CreateSeatMapDto,
   ) {
     return this.seatsService.configureSeatMap(flightId, dto);
+  }
+
+  @Get(':seatId')
+  @ApiOperation({ summary: 'Get a single seat (public)' })
+  getSeatById(
+    @Param('flightId', ParseUUIDPipe) flightId: string,
+    @Param('seatId', ParseUUIDPipe) seatId: string,
+  ) {
+    return this.seatsService.getSeatById(seatId);
+  }
+
+  @Patch(':seatId')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Update a seat (admin)' })
+  updateSeat(
+    @Param('flightId', ParseUUIDPipe) flightId: string,
+    @Param('seatId', ParseUUIDPipe) seatId: string,
+    @Body() dto: UpdateSeatDto,
+  ) {
+    return this.seatsService.updateSeat(seatId, dto);
   }
 }
