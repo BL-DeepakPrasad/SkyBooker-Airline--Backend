@@ -99,31 +99,62 @@ export class FlightsService {
     return new ApiResponse(201, 'Flight created', toFlightResponseDto(flight));
   }
 
-  // ---------- List (admin/general, no filters) ----------
-  async findAllFlights(
-    page = 1,
-    limit = 20,
-  ): Promise<ApiResponse<PaginatedDto<FlightResponseDto>>> {
-    const safePage = Math.max(1, page);
-    const safeLimit = Math.min(Math.max(1, limit), 100);
-    const skip = (safePage - 1) * safeLimit;
+  private readonly flightsCache = new Map<
+  string,
+  { expiresAt: number; data: ApiResponse<PaginatedDto<FlightResponseDto>> }
+>();
+private readonly inFlight = new Map<
+  string,
+  Promise<ApiResponse<PaginatedDto<FlightResponseDto>>>
+>();
 
-    const [records, total] = await this.prisma.$transaction([
-      this.prisma.flight.findMany({
-        skip, take: safeLimit,
-        select: FLIGHT_SELECT,
-        orderBy: { departureTime: 'asc' },
-      }),
-      this.prisma.flight.count(),
-    ]);
+async findAllFlights(
+  page = 1,
+  limit = 20,
+): Promise<ApiResponse<PaginatedDto<FlightResponseDto>>> {
+  const safePage = Math.max(1, page);
+  const safeLimit = Math.min(Math.max(1, limit), 100);
+  const cacheKey = `flights:p${safePage}:l${safeLimit}`;
 
-    const items = records.map(toFlightResponseDto);
-
-    return new ApiResponse(
-      200, 'Flights retrieved',
-      new PaginatedDto(items, total, safePage, safeLimit),
-    );
+  const cached = this.flightsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
   }
+
+  const existing = this.inFlight.get(cacheKey);
+  if (existing) {
+    return existing;
+  }
+
+  const promise = (async () => {
+    const skip = (safePage - 1) * safeLimit;
+    const records = await this.prisma.flight.findMany({
+      skip,
+      take: safeLimit,
+      select: FLIGHT_SELECT,
+      orderBy: { departureTime: 'asc' },
+    });
+    const total = await this.prisma.flight.count();
+
+    const response = new ApiResponse(
+      200,
+      'Flights retrieved',
+      new PaginatedDto(records.map(toFlightResponseDto), total, safePage, safeLimit),
+    );
+
+    this.flightsCache.set(cacheKey, {
+      expiresAt: Date.now() + 30_000,
+      data: response,
+    });
+
+    return response;
+  })().finally(() => {
+    this.inFlight.delete(cacheKey);
+  });
+
+  this.inFlight.set(cacheKey, promise);
+  return promise;
+}
 
   // ---------- Find one ----------
 

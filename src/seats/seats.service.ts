@@ -14,8 +14,12 @@ import { SeatQueryDto } from './dto/seat-query.dto';
 import { SeatResponseDto } from './dto/seat-response.dto';
 import { CreateSeatMapDto } from './dto/create-seat.dto';
 import { SEAT_SELECT, toSeatResponseDto } from './seat.mapper';
-import { computePositionFeatures, defaultMultiplier } from './utils/seat-layout.helper';
+import {
+  computePositionFeatures,
+  defaultMultiplier,
+} from './utils/seat-layout.helper';
 import { UpdateSeatDto } from './dto/update-seat.dto';
+import { Prisma } from '../generated/prisma/client';
 
 interface SeatCreateInput {
   flightId: string;
@@ -36,7 +40,7 @@ export class SeatsService {
 
   constructor(private readonly prisma: DatabaseService) {}
 
- // configureSeatMap creates the seat map for a flight based on the provided DTO.
+  // configureSeatMap creates the seat map for a flight based on the provided DTO.
   async configureSeatMap(
     flightId: string,
     dto: CreateSeatMapDto,
@@ -59,7 +63,9 @@ export class SeatsService {
 
     const existingCount = await this.prisma.seat.count({ where: { flightId } });
     if (existingCount > 0) {
-      throw new ConflictException('Seat map already configured for this flight');
+      throw new ConflictException(
+        'Seat map already configured for this flight',
+      );
     }
 
     const seats: SeatCreateInput[] = [];
@@ -68,7 +74,8 @@ export class SeatsService {
     for (const section of dto.sections) {
       const startCol = section.startColumn ?? 'A';
       const startColIdx = startCol.charCodeAt(0) - 'A'.charCodeAt(0);
-      const multiplier = section.priceMultiplier ?? defaultMultiplier(section.seatClass);
+      const multiplier =
+        section.priceMultiplier ?? defaultMultiplier(section.seatClass);
       const legroom = section.extraLegroom ?? false;
 
       for (let r = 0; r < section.rows; r++) {
@@ -104,7 +111,9 @@ export class SeatsService {
         'code' in error &&
         (error as { code: string }).code === 'P2002'
       ) {
-        throw new ConflictException('Seat map already configured for this flight');
+        throw new ConflictException(
+          'Seat map already configured for this flight',
+        );
       }
       throw error;
     }
@@ -113,10 +122,14 @@ export class SeatsService {
       `Seat map configured for ${flight.flightNumber}: ${seats.length} seats`,
     );
 
-    return new ApiResponse(HttpStatus.CREATED, `Configured ${seats.length} seats`, {
-      flightId,
-      totalConfigured: seats.length,
-    });
+    return new ApiResponse(
+      HttpStatus.CREATED,
+      `Configured ${seats.length} seats`,
+      {
+        flightId,
+        totalConfigured: seats.length,
+      },
+    );
   }
 
   // get all seats for a flight, optionally filtered by query parameters
@@ -133,11 +146,15 @@ export class SeatsService {
     const seats = await this.prisma.seat.findMany({
       where: {
         flightId,
-        ...(query.seatClass       !== undefined ? { seatClass:       query.seatClass }       : {}),
-        ...(query.status          !== undefined ? { status:          query.status }          : {}),
-        ...(query.isWindow        !== undefined ? { isWindow:        query.isWindow }        : {}),
-        ...(query.isAisle         !== undefined ? { isAisle:         query.isAisle }         : {}),
-        ...(query.hasExtraLegroom !== undefined ? { hasExtraLegroom: query.hasExtraLegroom } : {}),
+        ...(query.seatClass !== undefined
+          ? { seatClass: query.seatClass }
+          : {}),
+        ...(query.status !== undefined ? { status: query.status } : {}),
+        ...(query.isWindow !== undefined ? { isWindow: query.isWindow } : {}),
+        ...(query.isAisle !== undefined ? { isAisle: query.isAisle } : {}),
+        ...(query.hasExtraLegroom !== undefined
+          ? { hasExtraLegroom: query.hasExtraLegroom }
+          : {}),
       },
       select: SEAT_SELECT,
       orderBy: [{ row: 'asc' }, { column: 'asc' }],
@@ -157,7 +174,11 @@ export class SeatsService {
       select: SEAT_SELECT,
     });
     if (!seat) throw new NotFoundException('Seat not found');
-    return new ApiResponse(HttpStatus.OK, 'Seat retrieved', toSeatResponseDto(seat));
+    return new ApiResponse(
+      HttpStatus.OK,
+      'Seat retrieved',
+      toSeatResponseDto(seat),
+    );
   }
 
   // update a seat legroom or price multiplier (admin only)
@@ -181,7 +202,11 @@ export class SeatsService {
     });
 
     this.logger.log(`Seat ${updated.seatNumber} updated`);
-    return new ApiResponse(HttpStatus.OK, 'Seat updated', toSeatResponseDto(updated));
+    return new ApiResponse(
+      HttpStatus.OK,
+      'Seat updated',
+      toSeatResponseDto(updated),
+    );
   }
 
   // Hold a seat for a limited time (HELD status). 409 if not AVAILABLE.
@@ -191,50 +216,56 @@ export class SeatsService {
    * The `where: { status: AVAILABLE }` condition makes this atomic —
    * under concurrent calls only ONE gets count > 0, the rest get 409.
    */
-  async holdSeat(seatId: string, ttlMinutes = 15): Promise<SeatResponseDto> {
-    const heldUntil = new Date(Date.now() + ttlMinutes * 60 * 1000);
+  async holdSeat(
+  seatId: string,
+  heldUntil: Date,                       
+  tx?: Prisma.TransactionClient,
+): Promise<SeatResponseDto> {
+  const db = tx ?? this.prisma;
+  const result = await db.seat.updateMany({
+    where: { id: seatId, status: SeatStatus.AVAILABLE },
+    data: { status: SeatStatus.HELD, heldUntil },
+  });
 
-    const result = await this.prisma.seat.updateMany({
-      where: { id: seatId, status: SeatStatus.AVAILABLE },
-      data: { status: SeatStatus.HELD, heldUntil },
-    });
-
-    if (result.count === 0) {
-      const exists = await this.prisma.seat.findUnique({
-        where: { id: seatId },
-        select: { status: true },
-      });
-      if (!exists) throw new NotFoundException('Seat not found');
-      throw new ConflictException(`Seat is not available (status: ${exists.status})`);
-    }
-
-    const seat = await this.prisma.seat.findUniqueOrThrow({
+  if (result.count === 0) {
+    const exists = await db.seat.findUnique({
       where: { id: seatId },
-      select: SEAT_SELECT,
+      select: { status: true },
     });
-    this.logger.log(`Seat ${seat.seatNumber} held until ${heldUntil.toISOString()}`);
-    return toSeatResponseDto(seat);
+    if (!exists) throw new NotFoundException('Seat not found');
+    throw new ConflictException(`Seat is not available (status: ${exists.status})`);
   }
+
+  const seat = await db.seat.findUniqueOrThrow({
+    where: { id: seatId },
+    select: SEAT_SELECT,
+  });
+  this.logger.log(`Seat ${seat.seatNumber} held until ${heldUntil.toISOString()}`);
+  return toSeatResponseDto(seat);
+}
 
   /**
    * HELD → CONFIRMED (on payment success). 409 if not HELD.
    */
-  async confirmSeat(seatId: string): Promise<SeatResponseDto> {
-    const result = await this.prisma.seat.updateMany({
+  async confirmSeat( seatId: string, tx?: Prisma.TransactionClient,): Promise<SeatResponseDto> {
+    const db = tx ?? this.prisma;
+    const result = await db.seat.updateMany({
       where: { id: seatId, status: SeatStatus.HELD },
       data: { status: SeatStatus.CONFIRMED, heldUntil: null },
     });
 
     if (result.count === 0) {
-      const exists = await this.prisma.seat.findUnique({
+      const exists = await db.seat.findUnique({
         where: { id: seatId },
         select: { status: true },
       });
       if (!exists) throw new NotFoundException('Seat not found');
-      throw new ConflictException(`Seat is not held (status: ${exists.status})`);
+      throw new ConflictException(
+        `Seat is not held (status: ${exists.status})`,
+      );
     }
 
-    const seat = await this.prisma.seat.findUniqueOrThrow({
+    const seat = await db.seat.findUniqueOrThrow({
       where: { id: seatId },
       select: SEAT_SELECT,
     });
@@ -243,33 +274,48 @@ export class SeatsService {
   }
 
   /**
-   * HELD or CONFIRMED → AVAILABLE (on payment failure or cancellation).
-   */
-  async releaseSeat(seatId: string): Promise<SeatResponseDto> {
-    const result = await this.prisma.seat.updateMany({
-      where: {
-        id: seatId,
-        status: { in: [SeatStatus.HELD, SeatStatus.CONFIRMED] },
-      },
-      data: { status: SeatStatus.AVAILABLE, heldUntil: null },
-    });
+ * Bulk release of seats. Used by BookingsService.cancel().
+ *
+ * @param seatIds - the seats to release
+ * @param tx      - optional transaction client (so releases run in the
+ *                  caller's transaction and roll back with it)
+ * @param options.onlyIfHeldUntilMatches - when set, ONLY release seats
+ *                  whose current `heldUntil` matches this timestamp.
+ *                  This prevents cancelling an expired booking from wiping
+ *                  a seat that another user has since re-booked.
+ */
+async releaseSeats(
+  seatIds: string[],
+  tx?: Prisma.TransactionClient,
+  options?: { onlyIfHeldUntilMatches?: Date },
+): Promise<number> {
+  if (seatIds.length === 0) return 0;
+  const db = tx ?? this.prisma;
 
-    if (result.count === 0) {
-      const exists = await this.prisma.seat.findUnique({
-        where: { id: seatId },
-        select: { status: true },
-      });
-      if (!exists) throw new NotFoundException('Seat not found');
-      throw new ConflictException(`Seat cannot be released (status: ${exists.status})`);
-    }
+  // Base filter: only touch seats that are currently "held or confirmed"
+  const where: Prisma.SeatWhereInput = {
+    id: { in: seatIds },
+    status: { in: [SeatStatus.HELD, SeatStatus.CONFIRMED] },
+  };
 
-    const seat = await this.prisma.seat.findUniqueOrThrow({
-      where: { id: seatId },
-      select: SEAT_SELECT,
-    });
-    this.logger.log(`Seat ${seat.seatNumber} released`);
-    return toSeatResponseDto(seat);
+  // If caller wants ownership proof: narrow to HELD seats whose heldUntil
+  // matches the (expired) booking's expiresAt. Any seat with a different
+  // heldUntil — or CONFIRMED — will NOT match, so it stays untouched.
+  if (options?.onlyIfHeldUntilMatches) {
+    where.status = SeatStatus.HELD;
+    where.heldUntil = options.onlyIfHeldUntilMatches;
   }
+
+  const result = await db.seat.updateMany({
+    where,
+    data: { status: SeatStatus.AVAILABLE, heldUntil: null },
+  });
+
+  if (result.count > 0) {
+    this.logger.log(`Released ${result.count} seat(s)`);
+  }
+  return result.count;
+}
 
   /**
    * Release any HELD seat whose hold has expired (heldUntil < now).

@@ -9,17 +9,18 @@ datasource db {
 }
 
 model User {
-  id             String   @id @default(uuid())
-  email          String   @unique
+  id             String    @id @default(uuid())
+  email          String    @unique
   passwordHash   String
   fullName       String
   phone          String?
-  role           Role     @default(PASSENGER)
+  role           Role      @default(PASSENGER)
   passportNumber String?
   nationality    String?
-  isActive       Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  bookings       Booking[]
 }
 
 enum Role {
@@ -29,8 +30,8 @@ enum Role {
 }
 
 model Airport {
-  id        String  @id @default(uuid())
-  iataCode  String  @unique
+  id        String @id @default(uuid())
+  iataCode  String @unique
   name      String
   city      String
   country   String
@@ -38,21 +39,21 @@ model Airport {
   latitude  Float?
   longitude Float?
 
-  originatingFlights   Flight[] @relation("OriginAirport")
-  destinationFlights   Flight[] @relation("DestinationAirport")
+  originatingFlights Flight[] @relation("OriginAirport")
+  destinationFlights Flight[] @relation("DestinationAirport")
 }
 
 model Airline {
-  id       String  @id @default(uuid())
-  iataCode String  @unique
+  id       String   @id @default(uuid())
+  iataCode String   @unique
   name     String
   country  String
-  isActive Boolean @default(true)
+  isActive Boolean  @default(true)
   flights  Flight[]
 }
 
 model Flight {
-  id                   String   @id @default(uuid())
+  id                   String       @id @default(uuid())
   flightNumber         String
   airlineId            String
   originAirportId      String
@@ -65,13 +66,15 @@ model Flight {
   availableSeats       Int
   basePrice            Float
   status               FlightStatus @default(ON_TIME)
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
   seats                Seat[]
 
-  airline              Airline  @relation(fields: [airlineId], references: [id])
-  originAirport        Airport  @relation("OriginAirport", fields: [originAirportId], references: [id])
-  destinationAirport   Airport  @relation("DestinationAirport", fields: [destinationAirportId], references: [id]) 
+  airline            Airline   @relation(fields: [airlineId], references: [id])
+  originAirport      Airport   @relation("OriginAirport", fields: [originAirportId], references: [id])
+  destinationAirport Airport   @relation("DestinationAirport", fields: [destinationAirportId], references: [id])
+  bookings           Booking[]
+
   @@unique([airlineId, flightNumber])
 }
 
@@ -91,7 +94,8 @@ model Seat {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  flight          Flight     @relation(fields: [flightId], references: [id], onDelete: Cascade)
+  flight       Flight        @relation(fields: [flightId], references: [id], onDelete: Cascade)
+  bookingSeats BookingSeat[]
 
   @@unique([flightId, seatNumber])
   @@index([flightId, seatClass])
@@ -117,4 +121,93 @@ enum FlightStatus {
   CANCELLED
   DEPARTED
   ARRIVED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum TripType {
+  ONE_WAY
+  ROUND_TRIP
+}
+
+enum MealPreference {
+  VEG
+  NON_VEG
+  JAIN
+  VEGAN
+}
+
+model Booking {
+  id       String        @id @default(uuid())
+  userId   String
+  flightId String
+  pnrCode  String        @unique
+  tripType TripType      @default(ONE_WAY)
+  status   BookingStatus @default(PENDING)
+
+  baseFare  Float
+  taxes     Float
+  ancillaryFare Float @default(0)
+  totalFare Float
+
+  contactEmail String
+  contactPhone String
+  paymentId    String?
+
+  // When a PENDING booking's 15-min hold expires — used for cleanup
+  expiresAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id])
+  flight       Flight        @relation(fields: [flightId], references: [id])
+  
+  passengers   Passenger[]
+  bookingSeats BookingSeat[]
+
+  @@index([userId])
+  @@index([flightId])
+  @@index([status])
+}
+
+model Passenger {
+  id             String         @id @default(uuid())
+  bookingId      String
+  title          String // Mr / Ms / Mrs / Master
+  firstName      String
+  lastName       String
+  dateOfBirth    DateTime
+  gender         String // MALE / FEMALE / OTHER
+  passportNumber String?
+  nationality    String?
+  passportExpiry DateTime?
+  mealPreference MealPreference @default(VEG)
+  extraBaggageKg Int            @default(0)
+  createdAt      DateTime       @default(now())
+
+  booking     Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingSeat BookingSeat?
+}
+
+model BookingSeat {
+  id          String   @id @default(uuid())
+  bookingId   String
+  seatId      String
+  passengerId String?  @unique
+  seatPrice   Float // snapshot: flight.basePrice × seat.priceMultiplier
+  createdAt   DateTime @default(now())
+
+  booking   Booking    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  seat      Seat       @relation(fields: [seatId], references: [id])
+  passenger Passenger? @relation(fields: [passengerId], references: [id], onDelete: SetNull)
+
+  @@unique([bookingId, seatId])
+  @@index([seatId])
 }

@@ -4,6 +4,7 @@ import { SeatsController } from './seats.controller';
 
 @Module({
   providers: [SeatsService],
-  controllers: [SeatsController]
+  controllers: [SeatsController],
+  exports: [SeatsService]
 })
 export class SeatsModule {}
