@@ -20,7 +20,6 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Role, BookingStatus } from '../generated/prisma/client';
 import { JwtAuthGuard } from '../common/guard/jwt.auth.guard';
 import { RolesGuard } from '../common/guard/roles.guard';
-import { AddOnDto } from './dto/add-on.dto';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
 
 interface RequestUser {
@@ -129,20 +128,6 @@ export class BookingsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.bookingsService.cancel(id, user.userId, user.role);
-  }
-
-  @Post(':id/add-on')
-  @HttpCode(HttpStatus.OK)
-  @UseGuards(JwtAuthGuard)
-  @ApiOperation({
-    summary: 'Update extra baggage for a passenger (owner or admin) — recomputes fare',
-  })
-  addAddOn(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AddOnDto,
-    @CurrentUser() user: RequestUser,
-  ) {
-    return this.bookingsService.addOn(id, dto, user.userId, user.role);
   }
 
   @Post(':id/confirm')

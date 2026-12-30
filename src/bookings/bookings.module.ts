@@ -6,6 +6,7 @@ import { SeatsModule } from '../seats/seats.module';
 @Module({
   imports: [SeatsModule],
   providers: [BookingsService],
-  controllers: [BookingsController]
+  controllers: [BookingsController],
+  exports: [BookingsService]
 })
 export class BookingsModule {}

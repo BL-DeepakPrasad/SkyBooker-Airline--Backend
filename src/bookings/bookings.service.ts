@@ -21,7 +21,6 @@ import { ApiResponse } from '../common/api-response.dto';
 import { PaginatedDto } from '../common/paginated.dto';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { BookingQueryDto, BookingTimeFilter } from './dto/booking-query.dto';
-import { AddOnDto } from './dto/add-on.dto';
 import { BookingResponseDto } from './dto/booking-response.dto';
 import { BOOKING_SELECT, toBookingResponseDto } from './book.mapper';
 import { generatePnr, isValidPnrFormat } from './utils/pnr.util';
@@ -467,78 +466,7 @@ export class BookingsService {
   }
 
  
-  // ADD-ON — add extra baggage for a passenger in an existing booking
-  async addOn(
-    id: string,
-    dto: AddOnDto,
-    userId: string,
-    role: Role,
-  ): Promise<ApiResponse<BookingResponseDto>> {
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const booking = await tx.booking.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          userId: true,
-          status: true,
-          baseFare: true,
-          taxes: true,
-        },
-      });
-      if (!booking) throw new NotFoundException('Booking not found');
-      if (booking.userId !== userId && role !== Role.ADMIN) {
-        throw new ForbiddenException('You can only modify your own bookings');
-      }
-      if (!EDITABLE_BOOKING_STATUSES.has(booking.status)) {
-        throw new ConflictException(
-          `Cannot modify booking in ${booking.status} state`,
-        );
-      }
-
-      const passenger = await tx.passenger.findUnique({
-        where: { id: dto.passengerId },
-        select: { id: true, bookingId: true },
-      });
-      if (!passenger) throw new NotFoundException('Passenger not found');
-      if (passenger.bookingId !== booking.id) {
-        throw new BadRequestException(
-          'Passenger does not belong to this booking',
-        );
-      }
-
-      await tx.passenger.update({
-        where: { id: dto.passengerId },
-        data: { extraBaggageKg: dto.extraBaggageKg },
-      });
-
-      // Recompute ancillary fare from all passengers
-      const passengers = await tx.passenger.findMany({
-        where: { bookingId: booking.id },
-        select: { extraBaggageKg: true },
-      });
-      const totalKg = passengers.reduce((s, p) => s + p.extraBaggageKg, 0);
-      const newAncillary = calculateBaggageFee(totalKg);
-      const newTotal = calculateTotalFare(
-        booking.baseFare,
-        booking.taxes,
-        newAncillary,
-      );
-
-      return tx.booking.update({
-        where: { id },
-        data: { ancillaryFare: newAncillary, totalFare: newTotal },
-        select: BOOKING_SELECT,
-      });
-    });
-
-    
-    this.logger.log(`Add-on updated for booking ${updated.id}`);
-    return new ApiResponse(
-      HttpStatus.OK,
-      'Add-on updated',
-      toBookingResponseDto(updated),
-    );
-  }
+ 
 
   
   // PRIVATE — PNR generation with collision retry
@@ -585,4 +513,38 @@ export class BookingsService {
       safeLimit,
     );
   }
+
+  /**
+ * Recompute ancillaryFare + totalFare for a booking from the current
+ * passenger extraBaggageKg values. Used by both `addOn()` (bookings flow)
+ * and `PassengersService.update()` (passenger flow) — single source of truth.
+ */
+async recomputeFareForBooking(
+  bookingId: string,
+  tx?: Prisma.TransactionClient,
+): Promise<{ ancillaryFare: number; totalFare: number }> {
+  const db = tx ?? this.prisma;
+
+  const booking = await db.booking.findUnique({
+    where: { id: bookingId },
+    select: { id: true, baseFare: true, taxes: true },
+  });
+  if (!booking) throw new NotFoundException('Booking not found');
+
+  const passengers = await db.passenger.findMany({
+    where: { bookingId },
+    select: { extraBaggageKg: true },
+  });
+  const totalKg = passengers.reduce((s, p) => s + p.extraBaggageKg, 0);
+  const newAncillary = calculateBaggageFee(totalKg);
+  const newTotal = calculateTotalFare(booking.baseFare, booking.taxes, newAncillary);
+
+  await db.booking.update({
+    where: { id: bookingId },
+    data: { ancillaryFare: newAncillary, totalFare: newTotal },
+  });
+
+  return { ancillaryFare: newAncillary, totalFare: newTotal };
+}
+
 }

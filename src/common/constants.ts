@@ -1,0 +1,1 @@
+export const MAX_BAGGAGE_KG = 15
